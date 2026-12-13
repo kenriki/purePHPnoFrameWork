@@ -253,17 +253,74 @@ if ($latest_sender_id !== null) {
 ?>
 
 <?php
-// 未読メッセージを抽出（sender情報をJOINして名前も取得）
-$sql = "SELECT m.*, u.username as sender_name 
-        FROM messages m 
-        JOIN users u ON m.sender_id = u.id 
-        WHERE m.receiver_id = :my_id 
-        AND m.is_read = 0 
-        ORDER BY m.created_at DESC";
+$unread_messages = [];
+$latest_sender_id = null;
+$latest_room_id = null;
 
-$stmt = $pdo->prepare($sql);
-$stmt->execute([':my_id' => $current_user_id]);
-$unread_messages = $stmt->fetchAll(PDO::FETCH_ASSOC);
+if (!empty($current_user_id)) {
+    // 1. 個別チャット未読
+    $personal_messages = [];
+    try {
+        $stmtPersonal = $pdo->prepare("
+            SELECT m.*, u.username AS sender_name, 'personal' AS type
+            FROM messages m
+            JOIN users u ON m.sender_id = u.id
+            WHERE m.receiver_id = :my_id
+              AND m.is_read = 0
+            ORDER BY m.created_at DESC
+        ");
+        $stmtPersonal->execute([':my_id' => $current_user_id]);
+        $personal_messages = $stmtPersonal->fetchAll(PDO::FETCH_ASSOC) ?: [];
+    } catch (Exception $e) {
+        error_log("Personal unread error: " . $e->getMessage());
+    }
+
+    // 2. グループチャット未読（room_id / room_members 構成）
+    $group_messages = [];
+    try {
+        $stmtGroup = $pdo->prepare("
+            SELECT m.*, u.username AS sender_name, 'group' AS type
+            FROM messages m
+            JOIN users u ON m.sender_id = u.id
+            JOIN room_members rm ON m.room_id = rm.room_id
+            WHERE rm.user_id = :my_id_member
+              AND m.room_id IS NOT NULL
+              AND m.is_read = 0
+              AND m.sender_id <> :my_id_sender
+            ORDER BY m.created_at DESC
+        ");
+        $stmtGroup->execute([
+            ':my_id_member' => $current_user_id,
+            ':my_id_sender' => $current_user_id,
+        ]);
+        $group_messages = $stmtGroup->fetchAll(PDO::FETCH_ASSOC) ?: [];
+    } catch (Exception $e) {
+        error_log("Group unread error: " . $e->getMessage());
+    }
+
+    // 3. 結合して新しい順にソート
+    $unread_messages = array_merge($personal_messages, $group_messages);
+    usort($unread_messages, function ($a, $b) {
+        return strtotime((string) ($b['created_at'] ?? '')) <=> strtotime((string) ($a['created_at'] ?? ''));
+    });
+
+    if (!empty($unread_messages)) {
+        $first = $unread_messages[0];
+        if (($first['type'] ?? '') === 'group') {
+            $latest_room_id = $first['room_id'] ?? null;
+        } else {
+            $latest_sender_id = $first['sender_id'] ?? null;
+        }
+    }
+}
+
+$unread_count = count($unread_messages);
+$chat_link_url = "index.php?page=chat";
+if (!empty($latest_room_id)) {
+    $chat_link_url .= "&room_id=" . urlencode((string) $latest_room_id);
+} elseif (!empty($latest_sender_id)) {
+    $chat_link_url .= "&receiver_id=" . urlencode((string) $latest_sender_id);
+}
 ?>
 
 
@@ -396,7 +453,10 @@ $unread_messages = $stmt->fetchAll(PDO::FETCH_ASSOC);
                             $createdAt = isset($msg['created_at']) ? date('m/d H:i', strtotime($msg['created_at'])) : '--/--';
 
                             // 4. チャット遷移先のリンク
-                            $chatLink = "index.php?page=chat&receiver_id=" . htmlspecialchars($senderId);
+                            $isGroup = (($msg['type'] ?? '') === 'group');
+                            $chatLink = $isGroup
+                                ? "index.php?page=chat&room_id=" . urlencode((string) ($msg['room_id'] ?? ''))
+                                : "index.php?page=chat&receiver_id=" . urlencode((string) $senderId);
                             ?>
                             <li style="margin-bottom: 12px; border-bottom: 1px solid #eee; padding-bottom: 8px;">
                                 <div style="display: flex; justify-content: space-between; align-items: center;">
@@ -473,7 +533,11 @@ $unread_messages = $stmt->fetchAll(PDO::FETCH_ASSOC);
                 <div class="slider-horizontal-area">
                     <div id="master-image-slider">
                         <?php
-                        $allGallery = $controller->getRecentImagesAll();
+                        // $allGallery = $controller->getRecentImagesAll();
+                        // if (!empty($allGallery)):
+                        //     foreach ($allGallery as $item):
+                        // 初回ロード高速化のため、まずは直近30件に制限（必要に応じてページングや遅延読込へ拡張）
+                        $allGallery = $controller->getRecentImages(30);
                         if (!empty($allGallery)):
                             foreach ($allGallery as $item):
                                 $imgName = $item['image_path'] ?? '';
@@ -744,86 +808,74 @@ $unread_messages = $stmt->fetchAll(PDO::FETCH_ASSOC);
         mainCalendar.render();
 
         // 年間カレンダー (12ヶ月分) の初期化
-        const currentYear = new Date().getFullYear();
-        for (let m = 1; m <= 12; m++) {
-            const el = document.getElementById('calendar-year-' + m);
-            if (!el) continue;
+        let yearCalendarsInitialized = false;
 
-            const cal = new FullCalendar.Calendar(el, {
-                initialView: 'dayGridMonth',
-                locale: 'ja',
-                initialDate: `${currentYear}-${String(m).padStart(2, '0')}-01`,
-                headerToolbar: false,
-                height: 'auto',
-                eventSources: [
-                    // 1. 自作メモのデータソース（色判定ロジックを含む）
-                    {
-                        id: 'memo-data',
-                        events: (dbData.events || []).map(event => {
-                            // 日本時間での「今日」を取得
-                            const now = new Date();
-                            const today = now.getFullYear() + '-' +
-                                ('0' + (now.getMonth() + 1)).slice(-2) + '-' +
-                                ('0' + now.getDate()).slice(-2);
+        window.initYearCalendarsIfNeeded = function () {
+            if (yearCalendarsInitialized) return;
+            yearCalendarsInitialized = true;
 
-                            const eventDate = event.start; // メモの日付
-                            let color = '#3788d8'; // 過去：青
+            const currentYear = new Date().getFullYear();
+            for (let m = 1; m <= 12; m++) {
+                const el = document.getElementById('calendar-year-' + m);
+                if (!el) continue;
 
-                            if (eventDate === today) {
-                                color = '#ff0000'; // 当日：赤
-                            } else if (eventDate > today) {
-                                color = '#ff9800'; // 未来：橙
-                            }
+                const cal = new FullCalendar.Calendar(el, {
+                    initialView: 'dayGridMonth',
+                    locale: 'ja',
+                    initialDate: `${currentYear}-${String(m).padStart(2, '0')}-01`,
+                    headerToolbar: false,
+                    height: 'auto',
+                    eventSources: [
+                        {
+                            id: 'memo-data',
+                            events: (dbData.events || []).map(event => {
+                                const now = new Date();
+                                const today = now.getFullYear() + '-' +
+                                    ('0' + (now.getMonth() + 1)).slice(-2) + '-' +
+                                    ('0' + now.getDate()).slice(-2);
 
-                            return {
-                                ...event,
-                                backgroundColor: color,
-                                borderColor: color
-                            };
-                        })
-                    },
-                    // 2. Googleカレンダーのデータソース（年間カレンダー用）
-                    {
-                        id: 'google-calendar-data',
-                        events: googleEvents,
-                        color: '#34a853'
-                    },
-                    // // 2-b. GoogleカレンダーのAPIデータソース（コメントアウト維持）
-                    // {
-                    //     googleCalendarId: CALENDAR_ID,
-                    //     className: 'google-event',
-                    //     color: '#34a853' // Googleカレンダーの予定だと分かるように緑系にするのが一般的です
-                    // },
-                    // 3. 祝日データソース
-                    holidaySource
-                ],
-                eventClick: function (info) {
-                    // Googleカレンダーデータの判定
-                    if (info.event.source.id === 'google-calendar-data') {
-                        const desc = info.event.extendedProps.description;
-                        alert("Google予定: " + info.event.title + (desc ? "\n\n" + desc : ""));
-                        info.jsEvent.preventDefault();
-                        return;
-                    }
-                    if (info.event.id && info.event.display !== 'background') {
-                        window.location.href = `index.php?page=memo&action=edit&id=${info.event.id}`;
-                        info.jsEvent.preventDefault();
-                    }
-                },
-                dateClick: function (info) {
-                    window.location.href = `index.php?page=memo&action=new&date=${info.dateStr}`;
-                },
-                loading: function (isLoading) {
-                    if (!isLoading) {
-                        if (typeof window.notifyCalendarRendered === 'function') {
-                            window.notifyCalendarRendered();
+                                const eventDate = event.start;
+                                let color = '#3788d8';
+                                if (eventDate === today) {
+                                    color = '#ff0000';
+                                } else if (eventDate > today) {
+                                    color = '#ff9800';
+                                }
+
+                                return {
+                                    ...event,
+                                    backgroundColor: color,
+                                    borderColor: color
+                                };
+                            })
+                        },
+                        {
+                            id: 'google-calendar-data',
+                            events: googleEvents,
+                            color: '#34a853'
+                        },
+                        holidaySource
+                    ],
+                    eventClick: function (info) {
+                        if (info.event.source.id === 'google-calendar-data') {
+                            const desc = info.event.extendedProps.description;
+                            alert("Google予定: " + info.event.title + (desc ? "\n\n" + desc : ""));
+                            info.jsEvent.preventDefault();
+                            return;
                         }
+                        if (info.event.id && info.event.display !== 'background') {
+                            window.location.href = `index.php?page=memo&action=edit&id=${info.event.id}`;
+                            info.jsEvent.preventDefault();
+                        }
+                    },
+                    dateClick: function (info) {
+                        window.location.href = `index.php?page=memo&action=new&date=${info.dateStr}`;
                     }
-                }
-            });
-            cal.render();
-            yearCalendars.push(cal);
-        }
+                });
+                cal.render();
+                yearCalendars.push(cal);
+            }
+        };
 
         // 活動グラフ (Chart.js)
         // const ctx = document.getElementById('activityChart');
@@ -1114,8 +1166,8 @@ $unread_messages = $stmt->fetchAll(PDO::FETCH_ASSOC);
         if (type === 'year') {
             mainCont.style.display = 'none';
             yearCont.style.display = 'grid';
+            window.initYearCalendarsIfNeeded();
 
-            // 表示直後に再描画を強制実行
             setTimeout(() => {
                 yearCalendars.forEach(c => {
                     c.updateSize();

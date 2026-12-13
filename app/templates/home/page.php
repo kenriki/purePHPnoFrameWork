@@ -230,47 +230,95 @@ if (!isset($current_user_id) && isset($_SESSION['user_id'])) {
 }
 
 // 未読がある場合、自動的にその相手のIDを1件取得する
-$unread_messages = [];
-$latest_sender_id = null;
-
-if (!empty($current_user_id)) {
+if ($unread_count > 0 && isset($current_user_id)) {
     try {
-        $sql = "SELECT m.*, u.username AS sender_name
-                FROM messages m
-                JOIN users u ON m.sender_id = u.id
-                LEFT JOIN group_members gm
-                  ON m.group_id IS NOT NULL
-                 AND m.group_id = gm.group_id
-                 AND gm.user_id = :my_id_group
-                LEFT JOIN message_reads mr
-                  ON mr.message_id = m.id
-                 AND mr.user_id = :my_id_read
-                WHERE m.sender_id <> :my_id_sender
-                  AND (
-                        (m.group_id IS NULL AND m.receiver_id = :my_id_direct AND m.is_read = 0)
-                     OR (m.group_id IS NOT NULL AND gm.user_id IS NOT NULL AND mr.id IS NULL)
-                  )
-                ORDER BY m.created_at DESC";
-        $stmt = $pdo->prepare($sql);
-        $stmt->execute([
-            ':my_id_group'  => $current_user_id,
-            ':my_id_read'   => $current_user_id,
-            ':my_id_sender' => $current_user_id,
-            ':my_id_direct' => $current_user_id,
-        ]);
-        $unread_messages = $stmt->fetchAll(PDO::FETCH_ASSOC);
-
-        if (!empty($unread_messages)) {
-            $latest_sender_id = $unread_messages[0]['sender_id'] ?? null;
+        $db = getDB();
+        //$stmtSender = $db->prepare("SELECT sender_id FROM messages WHERE receiver_id = ? AND is_read = 0 ORDER BY created_at DESC LIMIT 1");
+        $stmtSender = $db->prepare("SELECT sender_id, message FROM messages WHERE receiver_id = ? AND is_read = 0 ORDER BY created_at DESC LIMIT 1");
+        $stmtSender->execute([$current_user_id]);
+        $rowSender = $stmtSender->fetch(PDO::FETCH_ASSOC);
+        if ($rowSender) {
+            $latest_sender_id = $rowSender['sender_id'];
         }
     } catch (Exception $e) {
-        error_log("Failed to get unread messages: " . $e->getMessage());
+        error_log("Failed to get latest unread sender: " . $e->getMessage());
+    }
+}
+
+// リンク先のURLを動的に生成（相手のIDがあれば含める、無ければ通常のチャット画面）
+$chat_link_url = "index.php?page=chat";
+if ($latest_sender_id !== null) {
+    $chat_link_url .= "&receiver_id=" . $latest_sender_id;
+}
+?>
+
+<?php
+$unread_messages = [];
+$latest_sender_id = null;
+$latest_room_id = null;
+
+if (!empty($current_user_id)) {
+    // 1. 個別チャット未読
+    $personal_messages = [];
+    try {
+        $stmtPersonal = $pdo->prepare("
+            SELECT m.*, u.username AS sender_name, 'personal' AS type
+            FROM messages m
+            JOIN users u ON m.sender_id = u.id
+            WHERE m.receiver_id = :my_id
+              AND m.is_read = 0
+            ORDER BY m.created_at DESC
+        ");
+        $stmtPersonal->execute([':my_id' => $current_user_id]);
+        $personal_messages = $stmtPersonal->fetchAll(PDO::FETCH_ASSOC) ?: [];
+    } catch (Exception $e) {
+        error_log("Personal unread error: " . $e->getMessage());
+    }
+
+    // 2. グループチャット未読（room_id / room_members 構成）
+    $group_messages = [];
+    try {
+        $stmtGroup = $pdo->prepare("
+            SELECT m.*, u.username AS sender_name, 'group' AS type
+            FROM messages m
+            JOIN users u ON m.sender_id = u.id
+            JOIN room_members rm ON m.room_id = rm.room_id
+            WHERE rm.user_id = :my_id_member
+              AND m.room_id IS NOT NULL
+              AND m.is_read = 0
+              AND m.sender_id <> :my_id_sender
+            ORDER BY m.created_at DESC
+        ");
+        $stmtGroup->execute([
+            ':my_id_member' => $current_user_id,
+            ':my_id_sender' => $current_user_id,
+        ]);
+        $group_messages = $stmtGroup->fetchAll(PDO::FETCH_ASSOC) ?: [];
+    } catch (Exception $e) {
+        error_log("Group unread error: " . $e->getMessage());
+    }
+
+    // 3. 結合して新しい順にソート
+    $unread_messages = array_merge($personal_messages, $group_messages);
+    usort($unread_messages, function ($a, $b) {
+        return strtotime((string) ($b['created_at'] ?? '')) <=> strtotime((string) ($a['created_at'] ?? ''));
+    });
+
+    if (!empty($unread_messages)) {
+        $first = $unread_messages[0];
+        if (($first['type'] ?? '') === 'group') {
+            $latest_room_id = $first['room_id'] ?? null;
+        } else {
+            $latest_sender_id = $first['sender_id'] ?? null;
+        }
     }
 }
 
 $unread_count = count($unread_messages);
 $chat_link_url = "index.php?page=chat";
-if ($latest_sender_id !== null) {
+if (!empty($latest_room_id)) {
+    $chat_link_url .= "&room_id=" . urlencode((string) $latest_room_id);
+} elseif (!empty($latest_sender_id)) {
     $chat_link_url .= "&receiver_id=" . urlencode((string) $latest_sender_id);
 }
 ?>
@@ -405,7 +453,10 @@ if ($latest_sender_id !== null) {
                             $createdAt = isset($msg['created_at']) ? date('m/d H:i', strtotime($msg['created_at'])) : '--/--';
 
                             // 4. チャット遷移先のリンク
-                            $chatLink = "index.php?page=chat&receiver_id=" . htmlspecialchars($senderId);
+                            $isGroup = (($msg['type'] ?? '') === 'group');
+                            $chatLink = $isGroup
+                                ? "index.php?page=chat&room_id=" . urlencode((string) ($msg['room_id'] ?? ''))
+                                : "index.php?page=chat&receiver_id=" . urlencode((string) $senderId);
                             ?>
                             <li style="margin-bottom: 12px; border-bottom: 1px solid #eee; padding-bottom: 8px;">
                                 <div style="display: flex; justify-content: space-between; align-items: center;">

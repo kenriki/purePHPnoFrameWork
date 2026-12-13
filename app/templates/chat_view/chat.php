@@ -16,6 +16,11 @@ if (!isset($_SESSION['user_id'])) {
 require_once __DIR__ . '/../../dbconfig.php';
 require_once __DIR__ . '/../../models/Message.php';
 
+$mailUtilPath = __DIR__ . '/../../utils/MailUtil.php';
+if (!class_exists('MailUtil') && file_exists($mailUtilPath)) {
+    require_once $mailUtilPath;
+}
+
 // PDOの安全な初期化
 if (!isset($pdo) || !($pdo instanceof PDO)) {
     try {
@@ -153,12 +158,36 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $msg_text = trim($_POST['message']);
 
         if ($msg_text !== '' && ($receiver_id || $room_id)) {
+            if (!class_exists('MailUtil') && file_exists($mailUtilPath)) {
+                require_once $mailUtilPath;
+            }
+
+            $sendChatMail = function (string $toEmail, string $subject, string $body): void {
+                $toEmail = trim($toEmail);
+                if ($toEmail === '') {
+                    return;
+                }
+                if (!class_exists('MailUtil') || !method_exists('MailUtil', 'sendMail')) {
+                    error_log("Chat mail error: MailUtil::sendMail not found");
+                    return;
+                }
+                try {
+                    $result = MailUtil::sendMail($toEmail, $subject, $body);
+                    if ($result !== true) {
+                        error_log("Chat mail failed for {$toEmail}: " . var_export($result, true));
+                    }
+                } catch (Throwable $e) {
+                    error_log("Chat mail exception for {$toEmail}: " . $e->getMessage());
+                }
+            };
+
             // 送信者のユーザー名を取得
             $stmt_user = $pdo->prepare("SELECT username FROM users WHERE id = ?");
             $stmt_user->execute([$current_user_id]);
             $sender_name = $stmt_user->fetchColumn() ?: "送信者";
 
-            $base_url = "http://" . $_SERVER['HTTP_HOST'] . "/index.php";
+            $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+            $base_url = $scheme . "://" . $_SERVER['HTTP_HOST'] . "/index.php";
 
             if ($room_id) {
                 // グループ送信 & 通知
@@ -186,7 +215,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         "以下のリンクから確認してください。\n" . $chat_url;
 
                     foreach ($members as $email) {
-                        MailUtil::sendMail($email, $subject, $body);
+                        $sendChatMail((string) $email, $subject, $body);
                     }
                 }
                 $redirect_url = "index.php?page=chat&room_id=" . $room_id;
@@ -205,7 +234,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         "------------------------------------------\n" .
                         "以下のリンクからチャットを確認してください。\n" . $chat_url;
 
-                    MailUtil::sendMail($email, $subject, $body);
+                    $sendChatMail((string) $email, $subject, $body);
                 }
                 $redirect_url = "index.php?page=chat&receiver_id=" . $receiver_id;
             }
@@ -248,7 +277,7 @@ if ($room_id) {
         ORDER BY u.username ASC
     ");
     $stmt_rm->execute([$room_id]);
-    $room_members_list = $stmt_rm->fetchAll(PDO::FETCH_ASSOC); // ASSOCに変更
+    $room_members_list = $stmt_rm->fetchAll(PDO::FETCH_ASSOC);
 } elseif ($receiver_id) {
     $messages = $messageModel->getChatHistory($current_user_id, $receiver_id);
     $stmt = $pdo->prepare("SELECT id, username AS name FROM users WHERE id = :id");
@@ -256,7 +285,40 @@ if ($room_id) {
     $receiver = $stmt->fetch(PDO::FETCH_ASSOC);
 }
 
-// C. サイドバー：ユーザー検索・やり取り一覧の取得
+// C. 未読通知件数の取得（個人チャット・グループチャット双方）
+// 1) 個人チャット：送信者ID => 未読件数
+$stmtUnreadDm = $pdo->prepare("
+    SELECT sender_id, COUNT(*) AS cnt
+    FROM messages
+    WHERE receiver_id = :my_id
+      AND room_id IS NULL
+      AND is_read = 0
+      AND (deleted_by_user_id IS NULL OR deleted_by_user_id != :my_id)
+    GROUP BY sender_id
+");
+$stmtUnreadDm->execute([':my_id' => $current_user_id]);
+$unread_dm_counts = $stmtUnreadDm->fetchAll(PDO::FETCH_KEY_PAIR);
+
+// 2) グループチャット：ルームID => 未読件数（自分が送信者・システムメッセージを除く）
+$stmtUnreadRoom = $pdo->prepare("
+    SELECT m.room_id, COUNT(*) AS cnt
+    FROM messages m
+    JOIN room_members rm ON m.room_id = rm.room_id AND rm.user_id = :my_id
+    LEFT JOIN message_reads mr ON m.id = mr.message_id AND mr.user_id = :my_id
+    WHERE m.room_id IS NOT NULL
+      AND m.sender_id != :my_id
+      AND (m.is_system_message IS NULL OR m.is_system_message = 0)
+      AND (m.deleted_by_user_id IS NULL OR m.deleted_by_user_id != :my_id)
+      AND mr.message_id IS NULL
+    GROUP BY m.room_id
+");
+$stmtUnreadRoom->execute([':my_id' => $current_user_id]);
+$unread_room_counts = $stmtUnreadRoom->fetchAll(PDO::FETCH_KEY_PAIR);
+
+$total_unread_count = array_sum(array_map('intval', $unread_dm_counts))
+    + array_sum(array_map('intval', $unread_room_counts));
+
+// D. サイドバー：ユーザー検索・やり取り一覧の取得
 $search_keyword = $_GET['search_name'] ?? null;
 $keyword = trim($search_keyword ?? '');
 
@@ -312,7 +374,14 @@ if (file_exists(__DIR__ . '/../layout/header.php')) {
             </form>
 
             <div class="chat-list" style="width: 100%; max-width: 300px; border-right: 1px solid #ccc; padding: 10px;">
-                <h3>トーク一覧</h3>
+                <h3>
+                    トーク一覧
+                    <?php if ($total_unread_count > 0): ?>
+                        <span style="display:inline-block; background:#dc3545; color:#fff; font-size:0.75rem; padding:2px 7px; border-radius:10px; margin-left:6px;">
+                            未読 <?= (int) $total_unread_count ?>
+                        </span>
+                    <?php endif; ?>
+                </h3>
                 <?php
                 // カスタムタイトルの取得
                 $stmt_title = $pdo->prepare("SELECT target_id, custom_title FROM chat_settings WHERE user_id = :my_id");
@@ -325,7 +394,11 @@ if (file_exists(__DIR__ . '/../layout/header.php')) {
                 $group_list = $stmtRooms->fetchAll(PDO::FETCH_ASSOC);
 
                 foreach ($group_list as $group) {
-                    echo '<div style="padding: 5px 0;"><a href="index.php?page=chat&room_id=' . $group['id'] . '">[G] ' . htmlspecialchars($group['name']) . '</a></div>';
+                    $g_unread = (int) ($unread_room_counts[$group['id']] ?? 0);
+                    $badge = $g_unread > 0
+                        ? ' <span style="background:#dc3545; color:#fff; font-size:0.7rem; padding:1px 6px; border-radius:10px;">' . $g_unread . '</span>'
+                        : '';
+                    echo '<div style="padding: 5px 0;"><a href="index.php?page=chat&room_id=' . $group['id'] . '">[G] ' . htmlspecialchars($group['name'], ENT_QUOTES, 'UTF-8') . '</a>' . $badge . '</div>';
                 }
 
                 // 個人チャット一覧のループ描画
@@ -333,16 +406,22 @@ if (file_exists(__DIR__ . '/../layout/header.php')) {
                 foreach ($chat_list as $chat):
                     $partner_id = ($chat['sender_id'] == $current_user_id) ? $chat['receiver_id'] : $chat['sender_id'];
                     $display_name = isset($titles[$partner_id]) ? $titles[$partner_id] : $chat['sender_name'];
+                    $dm_unread = (int) ($unread_dm_counts[$partner_id] ?? 0);
                     ?>
                     <div style="display: flex; align-items: center; border-bottom: 1px solid #eee; padding: 5px 0;">
                         <a href="index.php?page=chat&receiver_id=<?= $partner_id ?>"
                             style="flex: 1; min-width: 0; text-decoration: none; color: #333; padding-right: 10px;">
                             <div style="font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
-                                <?= htmlspecialchars($display_name) ?>
+                                <?= htmlspecialchars($display_name, ENT_QUOTES, 'UTF-8') ?>
+                                <?php if ($dm_unread > 0): ?>
+                                    <span style="display:inline-block; background:#dc3545; color:#fff; font-size:0.7rem; padding:1px 6px; border-radius:10px; margin-left:4px;">
+                                        <?= $dm_unread ?>
+                                    </span>
+                                <?php endif; ?>
                             </div>
                             <div
                                 style="font-size: 0.8rem; color: #666; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
-                                <?= htmlspecialchars(mb_strimwidth($chat['message'], 0, 20, '...')) ?>
+                                <?= htmlspecialchars(mb_strimwidth($chat['message'], 0, 20, '...'), ENT_QUOTES, 'UTF-8') ?>
                             </div>
                             <small
                                 style="font-size: 0.7rem; color: #999;"><?= date('m/d H:i', strtotime($chat['created_at'])) ?></small>
@@ -596,69 +675,6 @@ if (file_exists(__DIR__ . '/../layout/header.php')) {
             .catch(error => console.error('エラー:', error));
     }
 
-    /**
-     * メッセージのいいね（Like）状態を切り替える非同期関数
-     * @param {number|string} messageId - 対象メッセージのID
-     */
-    // function toggleLike(messageId) {
-    //     if (!messageId) {
-    //         console.warn('引数 messageId が指定されていません。');
-    //         return;
-    //     }
-
-    //     // 現在のベースパス（例: /index.php）を取得し、クエリパラメータを組み立て
-    //     const currentPath = window.location.pathname;
-    //     // パスが重複しないよう、純粋なドメインルートからのパラメータにする
-    //     const requestUrl = `/index.php?page=like_message&message_id=${encodeURIComponent(messageId)}`;
-
-    //     // もしコントローラー(index.php)を経由せず、直接PHPファイルを叩く場合は以下に切り替えてください
-    //     // const requestUrl = `app/templates/chat_view/like_message.php?message_id=${encodeURIComponent(messageId)}`;
-
-    //     fetch(requestUrl, { 
-    //         method: 'GET',
-    //         headers: {
-    //             'X-Requested-With': 'XMLHttpRequest' // サーバー側でAjax通信判定を行う場合に便利
-    //         }
-    //     })
-    //     .then(response => {
-    //         // ネットワーク的なステータスコード（200番台以外）のチェック
-    //         if (!response.ok) { 
-    //             throw new Error(`ネットワーク応答エラー (Status: ${response.status})`); 
-    //         }
-    //         return response.json();
-    //     })
-    //     .then(data => {
-    //         // サーバー側の処理成否のチェック
-    //         if (!data || (data.status !== 'liked' && data.status !== 'unliked')) {
-    //             throw new Error(data.message || 'サーバー側で予期せぬエラーが発生しました。');
-    //         }
-
-    //         // HTML要素の取得
-    //         const btnElem = document.getElementById(`like-btn-${messageId}`);
-    //         const countElem = document.getElementById(`like-count-${messageId}`);
-
-    //         if (!btnElem || !countElem) {
-    //             throw new Error(`対象のDOM要素が見つかりません。 (ID: like-btn-${messageId} または like-count-${messageId})`);
-    //         }
-
-    //         // 現在のいいね数を取得（パース失敗時は0）
-    //         const currentCount = parseInt(countElem.textContent, 10) || 0;
-
-    //         // 状態（status）に応じたフロントエンドの表示更新
-    //         if (data.status === 'liked') {
-    //             btnElem.style.color = '#e91e63'; // ピンク
-    //             countElem.textContent = currentCount + 1;
-    //         } else if (data.status === 'unliked') {
-    //             btnElem.style.color = '#ccc'; // グレー
-    //             countElem.textContent = Math.max(0, currentCount - 1); // 0未満にならないよう防御
-    //         }
-    //     })
-    //     .catch(error => {
-    //         // ネットワークエラー、JSONパースエラー、throwしたエラーがすべてここに集約されます
-    //         console.error('いいね処理でエラーが発生しました:', error.message || error);
-    //         alert('いいね処理に失敗しました。時間をおいて再度お試しください。');
-    //     });
-    // }
     function toggleLike(messageId) {
         if (!messageId) return;
 

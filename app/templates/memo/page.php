@@ -29,12 +29,23 @@ $percent = ($max_mb > 0) ? min(100, round(($current_mb / $max_mb) * 100)) : 0;
         box-sizing: border-box;
         padding: 20px;
         width: 100%;
-        max-width: 900px;
-        margin: 20px auto;
-        background: #fff;
-        border: 1px solid #eee;
-        border-radius: 10px;
-        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+        max-width: 1240px;
+        margin: 16px auto;
+        background: #0f172a;
+        color: #e2e8f0;
+        border: 1px solid #1e293b;
+        border-radius: 12px;
+    }
+
+    body.dark-memo-theme {
+        background-color: #0b1120;
+        color: #e2e8f0;
+    }
+
+    .memo-container h2,
+    .memo-container h4,
+    .memo-container label {
+        color: #f8fafc;
     }
 
     /* テーブルのレスポンシブ・フォント調整 */
@@ -79,12 +90,21 @@ $percent = ($max_mb > 0) ? min(100, round(($current_mb / $max_mb) * 100)) : 0;
         background-color: #fffef0 !important;
     }
 
-    /* 入力エリアのズーム防止 */
+    /* 入力エリアのズーム防止・ダーク入力統一 */
     textarea {
         font-size: 16px !important;
         width: 100%;
         box-sizing: border-box;
         font-family: 'Consolas', 'Monaco', monospace;
+    }
+
+    .memo-container .search-input,
+    .memo-container input[type="text"],
+    .memo-container input[type="date"],
+    .memo-container textarea {
+        background: #1e293b !important;
+        color: #f8fafc !important;
+        border: 1px solid #334155 !important;
     }
 
     /* --- 画像表示・プレビュー関連 --- */
@@ -97,7 +117,6 @@ $percent = ($max_mb > 0) ? min(100, round(($current_mb / $max_mb) * 100)) : 0;
 
     .memo-image {
         width: 150px !important;
-        /* 閉じている時はサイズ固定 */
         height: 150px !important;
         object-fit: cover;
         border-radius: 8px;
@@ -206,26 +225,315 @@ $percent = ($max_mb > 0) ? min(100, round(($current_mb / $max_mb) * 100)) : 0;
         }
     }
 
-    @media (max-width: 600px) {
-        .memo-container {
-            padding: 10px !important;
-            border: none;
-            box-shadow: none;
-            margin: 0;
-        }
+    /* --- ヘッダー＆ツールバー --- */
+    .memo-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+        border-bottom: 2px solid #007bff;
+        margin-bottom: 16px;
+        padding-bottom: 10px;
     }
-</style>
-<style>
-    /* 実際のファイル選択ボタンは隠す */
-    .camera-upload-container input[type="file"] {
+
+    .memo-toolbar {
+        margin-bottom: 16px;
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        flex-wrap: wrap;
+    }
+
+    .toolbar-action-btn {
+        text-decoration: none;
+        padding: 9px 14px;
+        border-radius: 6px;
+        font-weight: bold;
+        font-size: 0.85rem;
+        white-space: nowrap;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .list-btn-dark {
+        text-decoration: none;
+        padding: 10px 18px;
+        border: 1px solid #334155;
+        border-radius: 6px;
+        color: #e2e8f0;
+        background: #1e293b;
+        font-weight: bold;
+        font-size: 0.9rem;
+        white-space: nowrap;
+    }
+
+    .create-btn-green {
+        color: #fff;
+        background: #28a745;
+        border: none;
+    }
+
+    .user-pill-dark {
+        background: #1e293b;
+        color: #93c5fd;
+        border: 1px solid #334155;
+        padding: 4px 12px;
+        border-radius: 20px;
+        font-size: 0.85rem;
+        font-weight: 600;
+        white-space: nowrap;
+    }
+
+    .view-switch-bar {
+        display: flex;
+        gap: 8px;
+        background: #111827;
+        border: 1px solid #1e293b;
+        padding: 6px;
+        border-radius: 10px;
+    }
+
+    .view-tab-btn {
+        background: transparent;
+        color: #94a3b8;
+        border: none;
+        padding: 7px 14px;
+        border-radius: 8px;
+        font-weight: 700;
+        font-size: 0.85rem;
+        cursor: pointer;
+        white-space: nowrap;
+    }
+
+    .view-tab-btn.active {
+        background: #2563eb;
+        color: #ffffff;
+    }
+
+    /* --- 4列ボード表示＆カード --- */
+    .board-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 14px;
+        margin-top: 12px;
+    }
+
+    .board-col {
+        background: #111827;
+        border: 1px solid #1e293b;
+        border-radius: 12px;
+        padding: 12px;
+        min-height: 180px;
+        min-width: 0;
+    }
+
+    .board-col.drag-over {
+        border-color: #38bdf8;
+        background: #172554;
+    }
+
+    .board-col-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 0.85rem;
+        font-weight: 700;
+        color: #f8fafc;
+        margin-bottom: 10px;
+    }
+
+    .col-count {
+        background: #1e293b;
+        color: #94a3b8;
+        font-size: 0.75rem;
+        padding: 2px 8px;
+        border-radius: 999px;
+    }
+
+    .memo-card {
+        background: #1e293b;
+        border: 1px solid #334155;
+        border-radius: 10px;
+        padding: 12px;
+        margin-bottom: 10px;
+        min-width: 0;
+    }
+
+    .memo-card[draggable="true"] {
+        cursor: grab;
+    }
+
+    .memo-card.dragging {
+        opacity: 0.8;
+        cursor: grabbing;
+        position: relative;
+        z-index: 999;
+        box-shadow: 0 10px 24px rgba(0, 0, 0, 0.5);
+    }
+
+    .memo-card.is-moving {
+        opacity: 0.65;
+        pointer-events: none;
+    }
+
+    .memo-card.is-pinned {
+        border-color: #f59e0b;
+        background: #1f2433;
+    }
+
+    /* ボード表示時のみカードドラッグのタッチ操作を有効化（リスト表示時は通常スクロール優先） */
+    body:not(.view-mode-list) .memo-card {
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none;
+        cursor: grab;
+    }
+
+    .card-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 8px;
+        min-width: 0;
+    }
+
+    .card-title {
+        color: #f8fafc;
+        font-weight: 700;
+        font-size: 0.92rem;
+        text-decoration: none;
+        word-break: break-word;
+        min-width: 0;
+    }
+
+    .pin-badge-btn {
+        background: rgba(245, 158, 11, 0.18);
+        color: #fbbf24;
+        border: 1px solid rgba(245, 158, 11, 0.45);
+        border-radius: 6px;
+        padding: 2px 7px;
+        font-size: 0.72rem;
+        font-weight: 700;
+        text-decoration: none;
+        white-space: nowrap;
+        flex: 0 0 auto;
+    }
+
+    .pin-sub-btn {
+        text-decoration: none;
+        font-size: 0.95rem;
+        white-space: nowrap;
+        flex: 0 0 auto;
+    }
+
+    .card-meta {
+        color: #94a3b8;
+        font-size: 0.75rem;
+        margin-top: 6px;
+    }
+
+    /* --- ≡ リスト表示モード時（PC/タブレット） --- */
+    body.view-mode-list .board-grid {
+        grid-template-columns: 1fr !important;
+        gap: 10px;
+    }
+
+    body.view-mode-list .board-col {
+        padding: 10px 12px;
+        min-height: auto;
+    }
+
+    body.view-mode-list .memo-card:not([style*="display: none"]) {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 8px 12px;
+        margin-bottom: 6px;
+    }
+
+    body.view-mode-list .card-top {
+        flex: 1 1 auto;
+        min-width: 0;
+        align-items: center;
+    }
+
+    body.view-mode-list .card-title {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    body.view-mode-list .card-meta {
+        margin-top: 0;
+        white-space: nowrap;
+        flex: 0 0 auto;
+    }
+
+    /* --- ページネーション --- */
+    .pagination-bar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        margin-top: 12px;
+        padding: 10px 12px;
+        background: #111827;
+        border: 1px solid #1e293b;
+        border-radius: 10px;
+        font-size: 0.85rem;
+        color: #cbd5e1;
+        flex-wrap: wrap;
+    }
+
+    .pagination-controls {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px;
+        max-width: 100%;
+    }
+
+    .page-ellipsis {
+        color: #94a3b8;
+        padding: 0 4px;
+        user-select: none;
+    }
+
+    .page-btn {
+        background: #1e293b;
+        color: #e2e8f0;
+        border: 1px solid #334155;
+        border-radius: 6px;
+        padding: 5px 10px;
+        font-size: 0.8rem;
+        font-weight: 700;
+        cursor: pointer;
+    }
+
+    .page-btn.active {
+        background: #2563eb;
+        border-color: #2563eb;
+        color: #ffffff;
+    }
+
+    .page-btn:disabled {
+        opacity: 0.4;
+        cursor: not-allowed;
+    }
+
+    /* --- カメラ・ギャラリーボタン --- */
+    .camera-upload-container input[type="file"],
+    .file-upload-container input[type="file"] {
         display: none;
     }
 
-    /* ラベルをボタンに見せる */
     .camera-btn {
         display: inline-block;
         background-color: #4b4b4b;
-        /* シックなグレー。青(保存ボタン)と分けるため */
         color: white;
         padding: 12px 24px;
         border-radius: 8px;
@@ -238,7 +546,6 @@ $percent = ($max_mb > 0) ? min(100, round(($current_mb / $max_mb) * 100)) : 0;
         text-align: center;
     }
 
-    /* スマホで押した時の反応 */
     .camera-btn:active {
         transform: translateY(2px);
         box-shadow: none;
@@ -250,23 +557,14 @@ $percent = ($max_mb > 0) ? min(100, round(($current_mb / $max_mb) * 100)) : 0;
         font-size: 1.2rem;
     }
 
-    /* 撮影済みファイル名を表示するエリア（任意） */
     #file-name-preview {
         display: block;
         padding: 5px;
     }
-</style>
-<style>
-    /* 共通：本来の入力フォームは隠す */
-    .file-upload-container input[type="file"] {
-        display: none;
-    }
 
-    /* ギャラリーボタンのデザイン */
     .gallery-btn {
         display: inline-block;
         background-color: #007bff;
-        /* 鮮やかな青 */
         color: white;
         padding: 12px 24px;
         border-radius: 8px;
@@ -280,7 +578,6 @@ $percent = ($max_mb > 0) ? min(100, round(($current_mb / $max_mb) * 100)) : 0;
         min-width: 200px;
     }
 
-    /* ホバー・アクティブ時 */
     .gallery-btn:hover {
         background-color: #0056b3;
     }
@@ -299,17 +596,15 @@ $percent = ($max_mb > 0) ? min(100, round(($current_mb / $max_mb) * 100)) : 0;
         color: #666;
         margin-top: 5px;
         height: 1.2em;
-        /* レイアウト崩れ防止 */
     }
 
-    /* PC（画面幅が広いデバイス）ではカメラボタンを非表示にする例 */
     @media screen and (min-width: 769px) {
         label[for="file-input"] {
             display: none !important;
         }
     }
 
-    /* ─── 検索窓 ─── */
+    /* --- 検索窓 --- */
     .search-box-container {
         margin-bottom: 15px;
         position: relative;
@@ -342,8 +637,148 @@ $percent = ($max_mb > 0) ? min(100, round(($current_mb / $max_mb) * 100)) : 0;
         pointer-events: none;
     }
 
-    /* ─── 検索窓 ここまで ─── */
+    /* --- タブレット・スマホ共通（900px以下） --- */
+    @media (max-width: 900px) {
+        .board-grid {
+            grid-template-columns: 1fr !important;
+        }
+    }
+
+    /* --- スマホ（640px以下） --- */
+    @media (max-width: 640px) {
+        .memo-container {
+            padding: 12px 10px !important;
+            border: none;
+            box-shadow: none;
+            margin: 0;
+            overflow-x: hidden;
+        }
+
+        .memo-header h2 {
+            font-size: 1.2rem;
+        }
+
+        .memo-toolbar {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 8px;
+        }
+
+        .memo-toolbar .create-btn-green {
+            width: 100%;
+            box-sizing: border-box;
+        }
+
+        .memo-toolbar .view-switch-bar {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            width: 100%;
+            box-sizing: border-box;
+        }
+
+        .memo-toolbar .view-tab-btn {
+            width: 100%;
+            padding: 8px 6px;
+            font-size: 0.82rem;
+        }
+
+        /* リスト表示時のカード内見切れ完全防止（非表示カードはそのまま隠す） */
+        body.view-mode-list .memo-card:not([style*="display: none"]) {
+            display: flex;
+            flex-direction: column;
+            align-items: stretch;
+            gap: 6px;
+            padding: 10px 12px;
+            box-sizing: border-box;
+            width: 100%;
+            overflow: hidden;
+        }
+
+        body.view-mode-list .card-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            width: 100%;
+            min-width: 0;
+        }
+
+        body.view-mode-list .card-title {
+            flex: 1 1 auto;
+            min-width: 0;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            font-size: 0.9rem;
+        }
+
+        body.view-mode-list .pin-badge-btn,
+        body.view-mode-list .pin-sub-btn {
+            flex: 0 0 auto;
+            white-space: nowrap;
+        }
+
+        body.view-mode-list .card-meta {
+            display: block;
+            width: 100%;
+            margin-top: 0;
+            font-size: 0.72rem;
+            text-align: right;
+            white-space: nowrap;
+        }
+
+        .pagination-bar {
+            justify-content: center;
+        }
+    }
 </style>
+<script>
+    window.switchMemoView = function (mode) {
+        const normalizedMode = (mode === 'list') ? 'list' : 'board';
+        const isList = (normalizedMode === 'list');
+
+        document.body.classList.add('dark-memo-theme');
+        document.body.classList.toggle('view-mode-list', isList);
+
+        const listBtn = document.getElementById('btn-view-list');
+        const boardBtn = document.getElementById('btn-view-board');
+        if (listBtn) listBtn.classList.toggle('active', isList);
+        if (boardBtn) boardBtn.classList.toggle('active', !isList);
+
+        try {
+            localStorage.setItem('rikemol_memo_view', normalizedMode);
+        } catch (e) { }
+    };
+
+    function applyInitialMemoViewOnce() {
+        if (document.body.dataset.memoViewInitialized === '1') return;
+        document.body.dataset.memoViewInitialized = '1';
+
+        let savedMode = null;
+        try {
+            savedMode = localStorage.getItem('rikemol_memo_view');
+        } catch (e) { }
+
+        const fallbackMode = (window.innerWidth <= 768) ? 'list' : 'board';
+        window.switchMemoView(savedMode || fallbackMode);
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', applyInitialMemoViewOnce, { once: true });
+    } else {
+        applyInitialMemoViewOnce();
+    }
+
+    window.addEventListener('load', () => {
+        let savedMode = null;
+        try {
+            savedMode = localStorage.getItem('rikemol_memo_view');
+        } catch (e) { }
+        if (savedMode) {
+            window.switchMemoView(savedMode);
+        }
+    }, { once: true });
+</script>
 <div id="upload-overlay">
     <div class="spinner"></div>
     <div style="margin-top:10px;">データを保存中...</div>
@@ -355,21 +790,23 @@ $percent = ($max_mb > 0) ? min(100, round(($current_mb / $max_mb) * 100)) : 0;
 </div>
 
 <div class="memo-container">
-    <div
-        style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #007bff; margin-bottom: 20px; padding-bottom: 10px;">
-        <h2 style="margin: 0; color: #333;">📝 メモ管理</h2>
-        <span style="background: #f0f0f0; padding: 4px 12px; border-radius: 20px; font-size: 0.85rem;">
+    <div class="memo-header">
+        <h2 style="margin: 0;">📝 メモ管理</h2>
+        <span class="user-pill-dark">
             User: <?= htmlspecialchars($display_user) ?>
         </span>
     </div>
 
-    <div style="margin-bottom: 20px; display: flex; gap: 10px; align-items: center;">
-        <a href="index.php?page=memo&action=list"
-            style="text-decoration: none; padding: 10px 18px; border: 1px solid #ddd; border-radius: 5px; color: #555; background: #fff; font-weight: bold; font-size: 0.9rem;">📋
-            一覧表示</a>
-        <a href="index.php?page=memo&action=new"
-            style="text-decoration: none; padding: 10px 18px; border: none; border-radius: 5px; color: #fff; background: #28a745; font-weight: bold; font-size: 0.9rem;">＋
-            新規作成</a>
+    <div class="memo-toolbar">
+        <?php if ($current_action !== 'new' && $current_action !== 'edit'): ?>
+            <a href="index.php?page=memo&action=new" class="toolbar-action-btn create-btn-green">＋ 新規作成</a>
+            <div class="view-switch-bar">
+                <button type="button" id="btn-view-list" class="view-tab-btn" onclick="switchMemoView('list')">≡
+                    リスト表示</button>
+                <button type="button" id="btn-view-board" class="view-tab-btn active" onclick="switchMemoView('board')">▦
+                    ボード表示</button>
+            </div>
+        <?php endif; ?>
         <?php if ($display_user === 'guest'): ?>
             <form action="index.php?page=memo&action=set_guest_name" method="POST"
                 style="margin-left: auto; display: flex; gap: 5px;">
@@ -389,6 +826,12 @@ $percent = ($max_mb > 0) ? min(100, round(($current_mb / $max_mb) * 100)) : 0;
     </div>
 
     <?php if ($current_action === 'new' || $current_action === 'edit'): ?>
+        <div style="margin-bottom: 14px;">
+            <a href="index.php?page=memo&action=list"
+                style="text-decoration: none; display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 6px; background: #1e293b; color: #e2e8f0; border: 1px solid #334155; font-size: 0.85rem; font-weight: bold;">
+                ← メモ一覧へ戻る
+            </a>
+        </div>
         <form id="memo-form" method="post" action="index.php?page=memo" enctype="multipart/form-data">
             <input type="hidden" name="id" id="memo-id-input" value="<?= htmlspecialchars($current_id ?? '') ?>">
             <input type="hidden" name="image_path" value="<?= htmlspecialchars($memo['image_path'] ?? ''); ?>">
@@ -643,56 +1086,87 @@ $percent = ($max_mb > 0) ? min(100, round(($current_mb / $max_mb) * 100)) : 0;
             <span class="search-icon">🔍</span>
             <input type="text" id="memo-search" class="search-input" placeholder="キーワードを入力してメモを絞り込み...">
         </div>
-        <div style="background: #fff; border: 1px solid #eee; border-radius: 8px; overflow: hidden;">
-            <table class="memo-table" style="width: 100%; border-collapse: collapse;">
-                <thead style="background: #f8f9fa;">
-                    <tr>
-                        <th style="width: 70%; border-bottom: 2px solid #dee2e6; padding: 10px; text-align: left;">メモ内容</th>
-                        <th style="width: 30%; border-bottom: 2px solid #dee2e6; padding: 10px; text-align: right;">作成日</th>
-                    </tr>
-                </thead>
-                <tbody id="memo-list-body">
-                    <?php
-                    // デバッグ出力は確認できたら消してOKです
-                    // var_dump(count($memoList)); 
-                
-                    if (!empty($memoList) && is_array($memoList)):
-                        foreach ($memoList as $m):
-                            $isPinned = !empty($m['is_pinned']);
-                            $memoId = htmlspecialchars($m['id']);
-                            $memoTime = htmlspecialchars($m['time'] ?? '');
-                            // display_title_html はコントローラーで生成済みのHTMLを使用
+        <div style="background: #0f172a; border: 1px solid #1e293b; border-radius: 12px; padding: 12px; overflow: hidden;">
+            <?php
+            $pinnedList = [];
+            $recentList = [];
+            $ideaList = [];
+            $generalList = [];
+
+            $nowTs = time();
+            $recentWindowSec = 48 * 3600;
+
+            foreach (($memoList ?? []) as $m) {
+                $plainTitle = strip_tags($m['display_title_html'] ?? '');
+
+                $isRecentMemo = !empty($m['is_recent']);
+                if (!$isRecentMemo) {
+                    $dateCandidate = $m['time'] ?? $m['updated_at'] ?? $m['create_date'] ?? '';
+                    if ($dateCandidate !== '') {
+                        $ts = strtotime((string) $dateCandidate);
+                        if ($ts !== false && ($nowTs - $ts) >= 0 && ($nowTs - $ts) <= $recentWindowSec) {
+                            $isRecentMemo = true;
+                        }
+                    }
+                }
+
+                if (!empty($m['is_pinned'])) {
+                    $pinnedList[] = $m;
+                } elseif (preg_match('/(アイデア|構想|案|備忘|企画|#idea)/iu', $plainTitle)) {
+                    $ideaList[] = $m;
+                } elseif ($isRecentMemo) {
+                    $recentList[] = $m;
+                } else {
+                    $generalList[] = $m;
+                }
+            }
+
+            $boardCols = [
+                ['key' => 'pinned', 'label' => '📌 ピン留め（固定中）', 'items' => $pinnedList, 'pinnedClass' => ' is-pinned'],
+                ['key' => 'recent', 'label' => '🕒 最近のメモ', 'items' => $recentList, 'pinnedClass' => ''],
+                ['key' => 'general', 'label' => '📁 一般メモ', 'items' => $generalList, 'pinnedClass' => ''],
+                ['key' => 'idea', 'label' => '💡 アイデア・備忘録', 'items' => $ideaList, 'pinnedClass' => ''],
+            ];
+            ?>
+            <div id="memo-board-view" class="board-grid">
+                <?php foreach ($boardCols as $col):
+                    $colKey = $col['key'];
+                    ?>
+                    <section class="board-col" data-col="<?= htmlspecialchars($colKey) ?>"
+                        ondragover="handleBoardDragOver(event)" ondragleave="handleBoardDragLeave(event)"
+                        ondrop="handleBoardDrop(event, '<?= htmlspecialchars($colKey) ?>')">
+                        <div class="board-col-header">
+                            <span><?= $col['label'] ?></span>
+                            <span class="col-count"><?= count($col['items']) ?></span>
+                        </div>
+                        <?php foreach ($col['items'] as $m):
+                            $mid = htmlspecialchars((string) $m['id']);
                             $titleHtml = $m['display_title_html'] ?? '無題のメモ';
                             ?>
-                            <tr class="<?= $isPinned ? 'row-pinned' : '' ?>" style="border-bottom: 1px solid #eee;">
-                                <td style="padding: 10px;">
-                                    <div style="display: flex; align-items: center; gap: 10px;">
-                                        <a href="index.php?page=memo&action=toggle_pin&id=<?= $memoId ?>"
-                                            class="pin-link <?= $isPinned ? 'pin-active' : '' ?>" style="text-decoration: none;">
-                                            <?= $isPinned ? '📌' : '📍' ?>
-                                        </a>
-                                        <a href="index.php?page=memo&action=edit&id=<?= $memoId ?>" class="memo-title-link"
-                                            style="color: #007bff; text-decoration: none; font-weight: bold; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
-                                            <?= $titleHtml ?>
-                                        </a>
-                                    </div>
-                                </td>
-                                <td style="padding: 10px; text-align: right; color: #888; font-size: 0.85rem;">
-                                    <?= $memoTime ?>
-                                </td>
-                            </tr>
-                            <?php
-                        endforeach;
-                    else:
-                        ?>
-                        <tr>
-                            <td colspan="2" style="text-align:center; color:#999; padding:40px;">
-                                メモが見つかりません。
-                            </td>
-                        </tr>
-                    <?php endif; ?>
-                </tbody>
-            </table>
+                            <div class="memo-card<?= $col['pinnedClass'] ?>" draggable="true" data-id="<?= $mid ?>"
+                                ondragstart="handleCardDragStart(event)" ondragend="handleCardDragEnd(event)">
+                                <div class="card-top">
+                                    <a href="index.php?page=memo&action=edit&id=<?= $mid ?>" class="card-title">
+                                        <?= $titleHtml ?>
+                                    </a>
+                                    <?php if ($colKey === 'pinned'): ?>
+                                        <a href="index.php?page=memo&action=toggle_pin&id=<?= $mid ?>" class="pin-badge-btn">★
+                                            固定</a>
+                                    <?php else: ?>
+                                        <a href="index.php?page=memo&action=toggle_pin&id=<?= $mid ?>" class="pin-sub-btn"
+                                            title="ピン留め">📍</a>
+                                    <?php endif; ?>
+                                </div>
+                                <div class="card-meta"><?= htmlspecialchars($m['time'] ?? '') ?></div>
+                            </div>
+                        <?php endforeach; ?>
+                    </section>
+                <?php endforeach; ?>
+            </div>
+        </div>
+        <div id="memo-pagination-bar" class="pagination-bar">
+            <span id="memo-page-info">表示中: -</span>
+            <div id="memo-page-buttons" class="pagination-controls"></div>
         </div>
     <?php endif; ?>
 
@@ -811,21 +1285,101 @@ $percent = ($max_mb > 0) ? min(100, round(($current_mb / $max_mb) * 100)) : 0;
         }
 
         // 3. 検索窓の処理
-        if (searchInput && listBody) {
-            const rows = listBody.querySelectorAll('tr');
+        if (searchInput) {
+            const cards = document.querySelectorAll('.memo-card');
             searchInput.addEventListener('input', function (e) {
                 const query = e.target.value.toLowerCase().trim();
-                let visibleCount = 0;
-                rows.forEach(row => {
-                    const titleLink = row.querySelector('.memo-title-link');
-                    const text = titleLink ? titleLink.textContent.toLowerCase() : '';
-                    if (text.includes(query)) {
-                        row.style.display = '';
-                        visibleCount++;
-                    } else {
-                        row.style.display = 'none';
-                    }
+                cards.forEach(card => {
+                    const titleEl = card.querySelector('.card-title');
+                    const metaEl = card.querySelector('.card-meta');
+                    const text = ((titleEl ? titleEl.textContent : '') + ' ' + (metaEl ? metaEl.textContent : '')).toLowerCase();
+                    card.style.display = (!query || text.includes(query)) ? '' : 'none';
                 });
+
+                document.querySelectorAll('.board-col').forEach(col => {
+                    const visibleInCol = Array.from(col.querySelectorAll('.memo-card'))
+                        .filter(c => c.style.display !== 'none').length;
+                    const badge = col.querySelector('.col-count');
+                    if (badge) badge.textContent = String(visibleInCol);
+                });
+            });
+        }
+
+        function switchMemoView(mode) {
+            const isList = (mode === 'list');
+            document.body.classList.toggle('view-mode-list', isList);
+            document.getElementById('btn-view-list')?.classList.toggle('active', isList);
+            document.getElementById('btn-view-board')?.classList.toggle('active', !isList);
+            localStorage.setItem('rikemol_memo_view', mode);
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            document.body.classList.add('dark-memo-theme');
+            const savedMode = localStorage.getItem('rikemol_memo_view') || (window.innerWidth <= 768 ? 'list' : 'board');
+            switchMemoView(savedMode);
+        });
+
+        let currentDraggedCard = null;
+
+        function handleCardDragStart(e) {
+            currentDraggedCard = e.currentTarget;
+            currentDraggedCard.classList.add('dragging');
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/plain', currentDraggedCard.dataset.id || '');
+        }
+
+        function handleCardDragEnd() {
+            if (currentDraggedCard) currentDraggedCard.classList.remove('dragging');
+            currentDraggedCard = null;
+            document.querySelectorAll('.board-col.drag-over').forEach(el => el.classList.remove('drag-over'));
+        }
+
+        function handleBoardDragOver(e) {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'move';
+            e.currentTarget?.classList.add('drag-over');
+        }
+
+        function handleBoardDragLeave(e) {
+            e.currentTarget?.classList.remove('drag-over');
+        }
+
+        function handleBoardDrop(e, targetCol) {
+            e.preventDefault();
+            const colEl = e.currentTarget;
+            colEl?.classList.remove('drag-over');
+
+            const memoId = e.dataTransfer.getData('text/plain') || currentDraggedCard?.dataset.id;
+            const cardEl = document.querySelector(`.memo-card[data-id="${CSS.escape(memoId || '')}"]`);
+            if (!memoId || !cardEl || !colEl) return;
+
+            cardEl.classList.toggle('is-pinned', targetCol === 'pinned');
+            colEl.appendChild(cardEl);
+            refreshBoardCounts();
+
+            if (targetCol === 'pinned') {
+                const body = new FormData();
+                body.append('id', memoId);
+                body.append('column', targetCol);
+                body.append('is_pinned', '1');
+
+                fetch('index.php?page=memo&action=move_column', { method: 'POST', body })
+                    .then(res => {
+                        if (!res.ok) {
+                            location.href = `index.php?page=memo&action=toggle_pin&id=${encodeURIComponent(memoId)}`;
+                        }
+                    })
+                    .catch(() => {
+                        location.href = `index.php?page=memo&action=toggle_pin&id=${encodeURIComponent(memoId)}`;
+                    });
+            }
+        }
+
+        function refreshBoardCounts() {
+            document.querySelectorAll('.board-col').forEach(col => {
+                const count = col.querySelectorAll('.memo-card').length;
+                const badge = col.querySelector('.col-count');
+                if (badge) badge.textContent = String(count);
             });
         }
 
@@ -1082,4 +1636,338 @@ $percent = ($max_mb > 0) ? min(100, round(($current_mb / $max_mb) * 100)) : 0;
             }
         }
     });
+    const MEMO_PAGE_SIZE = 10;
+    let currentMemoPage = 1;
+
+    function getMatchedCards() {
+        const query = (document.getElementById('memo-search')?.value || '').toLowerCase().trim();
+        return Array.from(document.querySelectorAll('.memo-card')).filter(card => {
+            if (!query) return true;
+            const titleEl = card.querySelector('.card-title');
+            const metaEl = card.querySelector('.card-meta');
+            const text = ((titleEl ? titleEl.textContent : '') + ' ' + (metaEl ? metaEl.textContent : '')).toLowerCase();
+            return text.includes(query);
+        });
+    }
+
+    function renderMemoPagination(page = 1) {
+        const cols = Array.from(document.querySelectorAll('.board-col'));
+        if (!cols.length) return;
+
+        const query = (document.getElementById('memo-search')?.value || '').toLowerCase().trim();
+        let maxColItems = 0;
+
+        const colMatchedMap = new Map();
+        cols.forEach(col => {
+            const matched = Array.from(col.querySelectorAll('.memo-card')).filter(card => {
+                if (!query) return true;
+                const titleEl = card.querySelector('.card-title');
+                const metaEl = card.querySelector('.card-meta');
+                const text = ((titleEl ? titleEl.textContent : '') + ' ' + (metaEl ? metaEl.textContent : '')).toLowerCase();
+                return text.includes(query);
+            });
+            colMatchedMap.set(col, matched);
+            if (matched.length > maxColItems) maxColItems = matched.length;
+
+            const badge = col.querySelector('.col-count');
+            if (badge) badge.textContent = String(matched.length);
+        });
+
+        const totalPages = Math.max(1, Math.ceil(maxColItems / MEMO_PAGE_SIZE));
+        currentMemoPage = Math.min(Math.max(1, page), totalPages);
+
+        const startIdx = (currentMemoPage - 1) * MEMO_PAGE_SIZE;
+        const endIdx = startIdx + MEMO_PAGE_SIZE;
+
+        cols.forEach(col => {
+            const allCards = Array.from(col.querySelectorAll('.memo-card'));
+            const matchedSet = new Set(colMatchedMap.get(col) || []);
+            const pageSlice = new Set((colMatchedMap.get(col) || []).slice(startIdx, endIdx));
+
+            allCards.forEach(card => {
+                card.style.display = (matchedSet.has(card) && pageSlice.has(card)) ? '' : 'none';
+            });
+        });
+
+        const infoEl = document.getElementById('memo-page-info');
+        if (infoEl) {
+            infoEl.textContent = `ページ ${currentMemoPage} / ${totalPages}（各列 最大${MEMO_PAGE_SIZE}件表示）`;
+        }
+
+        const btnWrap = document.getElementById('memo-page-buttons');
+        if (btnWrap) {
+            btnWrap.innerHTML = '';
+
+            const prevBtn = document.createElement('button');
+            prevBtn.type = 'button';
+            prevBtn.className = 'page-btn';
+            prevBtn.textContent = '‹ 前へ';
+            prevBtn.disabled = currentMemoPage <= 1;
+            prevBtn.onclick = () => renderMemoPagination(currentMemoPage - 1);
+            btnWrap.appendChild(prevBtn);
+
+            const addPageBtn = (p, label = null) => {
+                const numBtn = document.createElement('button');
+                numBtn.type = 'button';
+                numBtn.className = 'page-btn' + (p === currentMemoPage ? ' active' : '');
+                numBtn.textContent = label ?? String(p);
+                numBtn.onclick = () => {
+                    renderMemoPagination(p);
+                    document.getElementById('memo-board-view')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                };
+                btnWrap.appendChild(numBtn);
+            };
+
+            const addEllipsis = () => {
+                const dots = document.createElement('span');
+                dots.className = 'page-ellipsis';
+                dots.textContent = '…';
+                btnWrap.appendChild(dots);
+            };
+
+            const delta = 2;
+            const rangeStart = Math.max(2, currentMemoPage - delta);
+            const rangeEnd = Math.min(totalPages - 1, currentMemoPage + delta);
+
+            if (totalPages >= 1) {
+                addPageBtn(1);
+            }
+            if (rangeStart > 2) {
+                addEllipsis();
+            }
+            for (let p = rangeStart; p <= rangeEnd; p++) {
+                addPageBtn(p);
+            }
+            if (rangeEnd < totalPages - 1) {
+                addEllipsis();
+            }
+            if (totalPages > 1) {
+                addPageBtn(totalPages);
+            }
+
+            const nextBtn = document.createElement('button');
+            nextBtn.type = 'button';
+            nextBtn.className = 'page-btn';
+            nextBtn.textContent = '次へ ›';
+            nextBtn.disabled = currentMemoPage >= totalPages;
+            nextBtn.onclick = () => renderMemoPagination(currentMemoPage + 1);
+            btnWrap.appendChild(nextBtn);
+        }
+    }
+
+    function initMemoPagination() {
+        const searchEl = document.getElementById('memo-search');
+        if (searchEl && !searchEl.dataset.paginationBound) {
+            searchEl.dataset.paginationBound = '1';
+            searchEl.addEventListener('input', function () {
+                renderMemoPagination(1);
+            });
+        }
+        renderMemoPagination(1);
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initMemoPagination);
+    } else {
+        initMemoPagination();
+    }
+
+    // PC・タブレット・スマホ共通のボードカード ドラッグ移動（Pointer Events）
+    (function initUniversalBoardDrag() {
+        let dragState = null;
+        let suppressClickUntil = 0;
+
+        function refreshBoardCounts() {
+            document.querySelectorAll('.board-col').forEach(col => {
+                const count = col.querySelectorAll('.memo-card').length;
+                const badge = col.querySelector('.col-count');
+                if (badge) badge.textContent = String(count);
+            });
+        }
+
+        function isBoardDragEnabled() {
+            return !document.body.classList.contains('view-mode-list');
+        }
+
+        function clearDragOverStyles() {
+            document.querySelectorAll('.board-col.drag-over').forEach(el => el.classList.remove('drag-over'));
+        }
+
+        function findDropColumnAt(clientX, clientY) {
+            const cols = Array.from(document.querySelectorAll('.board-col'));
+            for (const col of cols) {
+                const rect = col.getBoundingClientRect();
+                if (
+                    clientX >= rect.left &&
+                    clientX <= rect.right &&
+                    clientY >= rect.top &&
+                    clientY <= rect.bottom
+                ) {
+                    return col;
+                }
+            }
+            return null;
+        }
+
+        function commitCardMove(cardEl, targetColEl, originColEl, originNextEl, wasPinned) {
+            const memoId = cardEl.dataset.id || '';
+            const targetCol = targetColEl.dataset.col || '';
+            if (!memoId || originColEl === targetColEl) return;
+
+            if (targetCol === 'pinned') {
+                cardEl.dataset.moving = '1';
+                cardEl.classList.add('is-moving');
+                cardEl.classList.add('is-pinned');
+                targetColEl.appendChild(cardEl);
+                refreshBoardCounts();
+
+                const body = new FormData();
+                body.append('id', memoId);
+                body.append('column', targetCol);
+                body.append('is_pinned', '1');
+
+                fetch('index.php?page=memo&action=move_column', { method: 'POST', body })
+                    .then(async res => {
+                        if (!res.ok) throw new Error('HTTP ' + res.status);
+                        const text = await res.text();
+                        try {
+                            const json = JSON.parse(text);
+                            if (json && json.status === 'error') {
+                                throw new Error(json.message || 'Server error');
+                            }
+                        } catch (_) {
+                            // JSON以外の200系応答も成功扱い
+                        }
+                    })
+                    .catch(err => {
+                        console.error('move_column failed:', err);
+                        cardEl.classList.toggle('is-pinned', wasPinned);
+                        if (originColEl) {
+                            if (originNextEl && originNextEl.parentNode === originColEl) {
+                                originColEl.insertBefore(cardEl, originNextEl);
+                            } else {
+                                originColEl.appendChild(cardEl);
+                            }
+                        }
+                        refreshBoardCounts();
+                        alert('移動の保存に失敗したため元に戻しました。');
+                    })
+                    .finally(() => {
+                        delete cardEl.dataset.moving;
+                        cardEl.classList.remove('is-moving');
+                        if (typeof renderMemoPagination === 'function') {
+                            renderMemoPagination(currentMemoPage);
+                        }
+                    });
+            } else {
+                targetColEl.appendChild(cardEl);
+                refreshBoardCounts();
+                if (typeof renderMemoPagination === 'function') {
+                    renderMemoPagination(currentMemoPage);
+                }
+            }
+        }
+
+        document.addEventListener('pointerdown', function (e) {
+            if (!isBoardDragEnabled()) return;
+            if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
+
+            const card = e.target.closest('.memo-card');
+            if (!card || card.dataset.moving === '1') return;
+
+            const originCol = card.closest('.board-col');
+            if (!originCol) return;
+
+            dragState = {
+                pointerId: e.pointerId,
+                card: card,
+                originCol: originCol,
+                originNext: card.nextElementSibling,
+                wasPinned: card.classList.contains('is-pinned'),
+                startX: e.clientX,
+                startY: e.clientY,
+                active: false,
+                hoverCol: null
+            };
+        });
+
+        document.addEventListener('pointermove', function (e) {
+            if (!dragState || e.pointerId !== dragState.pointerId) return;
+
+            const dx = e.clientX - dragState.startX;
+            const dy = e.clientY - dragState.startY;
+            const distance = Math.hypot(dx, dy);
+
+            if (!dragState.active && distance >= 8) {
+                dragState.active = true;
+                dragState.card.classList.add('dragging');
+                try {
+                    dragState.card.setPointerCapture(e.pointerId);
+                } catch (_) { }
+            }
+
+            if (!dragState.active) return;
+
+            if (e.pointerType !== 'mouse') {
+                e.preventDefault();
+            }
+
+            dragState.card.style.transform = `translate(${dx}px, ${dy}px)`;
+
+            const overCol = findDropColumnAt(e.clientX, e.clientY);
+            if (overCol !== dragState.hoverCol) {
+                clearDragOverStyles();
+                dragState.hoverCol = overCol;
+                if (overCol) {
+                    overCol.classList.add('drag-over');
+                }
+            }
+        }, { passive: false });
+
+        function finishPointerDrag(e, cancelled) {
+            if (!dragState || e.pointerId !== dragState.pointerId) return;
+
+            const state = dragState;
+            dragState = null;
+
+            state.card.classList.remove('dragging');
+            state.card.style.transform = '';
+            clearDragOverStyles();
+
+            try {
+                if (state.card.hasPointerCapture(e.pointerId)) {
+                    state.card.releasePointerCapture(e.pointerId);
+                }
+            } catch (_) { }
+
+            if (!state.active) return;
+
+            suppressClickUntil = Date.now() + 350;
+
+            if (!cancelled) {
+                const dropCol = findDropColumnAt(e.clientX, e.clientY) || state.hoverCol;
+                if (dropCol) {
+                    commitCardMove(state.card, dropCol, state.originCol, state.originNext, state.wasPinned);
+                }
+            }
+        }
+
+        document.addEventListener('pointerup', function (e) {
+            finishPointerDrag(e, false);
+        });
+
+        document.addEventListener('pointercancel', function (e) {
+            finishPointerDrag(e, true);
+        });
+
+        document.addEventListener('click', function (e) {
+            if (Date.now() < suppressClickUntil) {
+                const link = e.target.closest('.memo-card a');
+                if (link) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                }
+            }
+        }, true);
+    })();
 </script>

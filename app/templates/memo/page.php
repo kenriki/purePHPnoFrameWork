@@ -489,6 +489,93 @@ $percent = ($max_mb > 0) ? min(100, round(($current_mb / $max_mb) * 100)) : 0;
         flex-wrap: wrap;
     }
 
+    /* --- ライトモード --- */
+    body.light-memo-theme {
+        background-color: #f1f5f9;
+        color: #0f172a;
+    }
+
+    body.light-memo-theme .memo-container {
+        background: #ffffff;
+        color: #0f172a;
+        border-color: #cbd5e1;
+    }
+
+    body.light-memo-theme .memo-container h2,
+    body.light-memo-theme .memo-container h4,
+    body.light-memo-theme .memo-container label {
+        color: #0f172a;
+    }
+
+    body.light-memo-theme .memo-container .search-input,
+    body.light-memo-theme .memo-container input[type="text"],
+    body.light-memo-theme .memo-container input[type="date"],
+    body.light-memo-theme .memo-container textarea {
+        background: #ffffff !important;
+        color: #0f172a !important;
+        border: 1px solid #cbd5e1 !important;
+    }
+
+    body.light-memo-theme .list-btn-dark,
+    body.light-memo-theme .user-pill-dark {
+        background: #f8fafc;
+        color: #0f172a;
+        border-color: #cbd5e1;
+    }
+
+    body.light-memo-theme .view-switch-bar,
+    body.light-memo-theme .board-col,
+    body.light-memo-theme .pagination-bar {
+        background: #f8fafc;
+        border-color: #e2e8f0;
+        color: #0f172a;
+    }
+
+    body.light-memo-theme .view-tab-btn {
+        color: #475569;
+    }
+
+    body.light-memo-theme .view-tab-btn.active {
+        background: #2563eb;
+        color: #ffffff;
+    }
+
+    body.light-memo-theme .board-col-header,
+    body.light-memo-theme .card-title {
+        color: #0f172a;
+    }
+
+    body.light-memo-theme .col-count {
+        background: #e2e8f0;
+        color: #334155;
+    }
+
+    body.light-memo-theme .memo-card {
+        background: #ffffff;
+        border-color: #cbd5e1;
+    }
+
+    body.light-memo-theme .memo-card.is-pinned {
+        background: #fffbeb;
+        border-color: #f59e0b;
+    }
+
+    body.light-memo-theme .card-meta {
+        color: #64748b;
+    }
+
+    body.light-memo-theme .page-btn {
+        background: #ffffff;
+        color: #0f172a;
+        border-color: #cbd5e1;
+    }
+
+    body.light-memo-theme .page-btn.active {
+        background: #2563eb;
+        border-color: #2563eb;
+        color: #ffffff;
+    }
+
     .pagination-controls {
         display: flex;
         align-items: center;
@@ -769,15 +856,38 @@ $percent = ($max_mb > 0) ? min(100, round(($current_mb / $max_mb) * 100)) : 0;
         applyInitialMemoViewOnce();
     }
 
+window.applyMemoTheme = function (theme) {
+        const isLight = (theme === 'light');
+        document.body.classList.toggle('light-memo-theme', isLight);
+        document.body.classList.toggle('dark-memo-theme', !isLight);
+
+        const btn = document.getElementById('btn-theme-toggle');
+        if (btn) {
+            btn.textContent = isLight ? '🌙 ダークモード' : '☀️ ライトモード';
+        }
+
+        try {
+            localStorage.setItem('rikemol_memo_theme', isLight ? 'light' : 'dark');
+        } catch (e) { }
+    };
+
+    window.toggleMemoTheme = function () {
+        const nextTheme = document.body.classList.contains('light-memo-theme') ? 'dark' : 'light';
+        window.applyMemoTheme(nextTheme);
+    };
+
     window.addEventListener('load', () => {
         let savedMode = null;
+        let savedTheme = 'dark';
         try {
             savedMode = localStorage.getItem('rikemol_memo_view');
+            savedTheme = localStorage.getItem('rikemol_memo_theme') || 'dark';
         } catch (e) { }
         if (savedMode) {
             window.switchMemoView(savedMode);
         }
-    }, { once: true });
+        window.applyMemoTheme(savedTheme);
+    }, { once: true });F
 </script>
 <div id="upload-overlay">
     <div class="spinner"></div>
@@ -806,6 +916,7 @@ $percent = ($max_mb > 0) ? min(100, round(($current_mb / $max_mb) * 100)) : 0;
                 <button type="button" id="btn-view-board" class="view-tab-btn active" onclick="switchMemoView('board')">▦
                     ボード表示</button>
             </div>
+            <button type="button" id="btn-theme-toggle" class="list-btn-dark" onclick="toggleMemoTheme()">☀️ ライトモード</button>
         <?php endif; ?>
         <?php if ($display_user === 'guest'): ?>
             <form action="index.php?page=memo&action=set_guest_name" method="POST"
